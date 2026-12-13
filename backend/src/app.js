@@ -8,6 +8,7 @@ import compression from "compression";
 import campaignRoutes from "./routes/campaigns.js";
 import transactionRoutes from "./routes/transactions.js";
 import healthRoutes from "./routes/health.js";
+import configRoutes from "./routes/config.js";
 import authRoutes from "./routes/auth.js";
 import oauthRoutes from "./routes/oauth.js";
 import adminRoutes from "./routes/admin.js";
@@ -65,6 +66,7 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(morgan(isProduction ? "combined" : "dev"));
 
 app.use("/api/health", healthRoutes);
+app.use("/api/config", configRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/auth", oauthRoutes);
 app.use("/api/admin", adminRoutes);

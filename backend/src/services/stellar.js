@@ -23,6 +23,25 @@ export const HORIZON_URL = NETWORKS[NETWORK_NAME].horizonUrl;
 
 const server = new Horizon.Server(HORIZON_URL);
 
+const EXPLORERS = {
+  mainnet: "https://stellar.expert/explorer/public/tx/",
+  testnet: "https://stellar.expert/explorer/testnet/tx/",
+};
+
+/**
+ * Network details the frontend needs to build, sign and display transactions.
+ * Served publicly at GET /api/config so the browser never has to guess which
+ * network the API is on.
+ */
+export function getPublicConfig() {
+  return {
+    network: NETWORK_NAME,
+    networkPassphrase: NETWORK_PASSPHRASE,
+    horizonUrl: HORIZON_URL,
+    explorerTxBaseUrl: EXPLORERS[NETWORK_NAME],
+  };
+}
+
 export function isValidPublicKey(address) {
   return typeof address === "string" && StrKey.isValidEd25519PublicKey(address);
 }
@@ -78,6 +97,28 @@ export function parsePaymentTransaction(xdr) {
   };
 }
 
+const SUBMIT_ERRORS = {
+  tx_bad_seq: "Your account changed while you were signing. Please try again.",
+  tx_too_late: "The transaction expired before it was submitted. Please try again.",
+  tx_bad_auth: "The signature was not accepted. Check that your wallet is on the same network as TrustBridge.",
+  tx_insufficient_balance: "Your wallet does not have enough XLM to cover this payment and its reserve.",
+  tx_insufficient_fee: "The network fee was too low. Please try again.",
+  tx_no_source_account: "Your wallet account does not exist on this network yet. Fund it first.",
+  op_underfunded: "Your wallet does not have enough XLM for this donation.",
+  op_no_destination: "The campaign wallet does not exist on this network yet.",
+  op_low_reserve: "The payment would leave an account below the network's minimum balance.",
+  op_line_full: "The campaign wallet cannot receive this payment.",
+};
+
+/** Turn Horizon result codes into a message a donor can act on. */
+export function describeSubmitError(codes) {
+  const all = [codes?.transaction, ...(codes?.operations ?? [])].filter(Boolean);
+  for (const code of all) {
+    if (SUBMIT_ERRORS[code]) return SUBMIT_ERRORS[code];
+  }
+  return "The Stellar network rejected the transaction";
+}
+
 /** Submit an already-signed transaction (XDR, base64) to Horizon and return its hash. */
 export async function submitSignedTransaction(xdr) {
   try {
@@ -87,7 +128,7 @@ export async function submitSignedTransaction(xdr) {
   } catch (err) {
     const codes = err?.response?.data?.extras?.result_codes;
     console.error("[stellar] submit failed:", codes || err.message);
-    throw httpError(502, "The Stellar network rejected the transaction");
+    throw httpError(502, describeSubmitError(codes));
   }
 }
 
