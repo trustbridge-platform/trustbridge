@@ -22,6 +22,11 @@ async function request(path: string, options: RequestInit = {}): Promise<any> {
   return res.json();
 }
 
+// Public network configuration (which Stellar network the API uses)
+export function getConfig() {
+  return request("/config");
+}
+
 // Auth
 export function register(data: { firstName: string; lastName: string; email: string; password: string; confirmPassword: string }) {
   return request("/auth/register", { method: "POST", body: JSON.stringify(data) });
@@ -67,7 +72,7 @@ export function createCampaign(data: FormData) {
   // Let the browser set multipart/form-data with the correct boundary
   return request("/campaigns", { method: "POST", body: data, headers });
 }
-export function donateToCampaign(id: string, data: { xdr: string; amount: number; memo?: string }) {
+export function donateToCampaign(id: string, data: { xdr: string }) {
   return request(`/campaigns/${id}/donate`, { method: "POST", body: JSON.stringify(data) });
 }
 export function createComment(campaignId: string, text: string) {

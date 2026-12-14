@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, type ReactNode } from "react";
 import { translations, type TranslationKey } from "@/i18n/translations";
 import * as api from "@/services/api";
+import { getNetworkConfig } from "@/lib/stellarNetwork";
 
 export type Language = { code: string; label: string };
 export const languages: Language[] = [
@@ -11,7 +12,15 @@ export const languages: Language[] = [
   { code: "zh", label: "中文" },
 ];
 
-type DonateTarget = { title: string; org: string; goal: number; raised: number } | null;
+type DonateTarget = {
+  id: number | string;
+  title: string;
+  org: string;
+  goal: number;
+  raised: number;
+  /** Wallet that receives this campaign's donations (null if it has none yet). */
+  walletAddress: string | null;
+} | null;
 
 type WalletInfo = {
   connected: boolean;
@@ -42,6 +51,9 @@ type Ctx = {
   donateTarget: DonateTarget;
   openDonate: (t: NonNullable<DonateTarget>) => void;
   closeDonate: () => void;
+  /** Increments after every confirmed donation so pages can reload their data. */
+  donationVersion: number;
+  notifyDonation: () => void;
   xlmBalance: number | null;
   refreshBalance: () => Promise<void>;
   user: any | null;
@@ -151,6 +163,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   });
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [donateTarget, setDonateTarget] = useState<DonateTarget>(null);
+  const [donationVersion, setDonationVersion] = useState(0);
   const [xlmBalance, setXlmBalance] = useState<number | null>(null);
 
   const isAuthenticated = !!user;
@@ -223,6 +236,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setWalletModalOpen(false);
       localStorage.setItem("trustbridge_wallet", JSON.stringify({ connected: true, address: pubkey, provider, detected: true }));
       refreshBalanceExternal(pubkey);
+      // The API only accepts a donation signed by the wallet saved on the
+      // user's profile, so keep the profile in sync with the connected wallet.
+      if (localStorage.getItem("trustbridge_token")) {
+        api.updateProfile({ walletAddress: pubkey }).then(() => {
+          setUser((u: any | null) => (u ? { ...u, walletAddress: pubkey } : u));
+        }).catch(() => {});
+      }
     } catch (err) {
       console.error("Wallet connection error:", err);
       setWalletModalOpen(false);
@@ -234,7 +254,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       throw new Error("Invalid Stellar address. Must start with 'G' and be 56 characters.");
     }
     try {
-      const resp = await fetch(`https://horizon.stellar.org/accounts/${address}`);
+      let horizonUrl = "https://horizon.stellar.org";
+      try {
+        horizonUrl = (await getNetworkConfig()).horizonUrl;
+      } catch {}
+      const resp = await fetch(`${horizonUrl}/accounts/${address}`);
       if (!resp.ok) {
         throw new Error("Account not found on Stellar network. Please check the address.");
       }
@@ -280,6 +304,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         donateTarget,
         openDonate: (t) => setDonateTarget(t),
         closeDonate: () => setDonateTarget(null),
+        donationVersion,
+        notifyDonation: () => setDonationVersion((v) => v + 1),
         xlmBalance,
         refreshBalance,
         user,

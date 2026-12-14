@@ -46,11 +46,12 @@ function mapApiCampaign(c: any) {
     days: Math.max(0, Math.ceil((new Date(c.end_date).getTime() - Date.now()) / (1000 * 60 * 60 * 24))),
     urgent,
     gradient: gradientMap[c.category] || "from-gray-500 to-gray-600",
+    walletAddress: (c.wallet_address as string | null) ?? null,
   } as const;
 }
 
 function Campaigns() {
-  const { openDonate, t } = useApp();
+  const { openDonate, donationVersion, t } = useApp();
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("All");
   const [sort, setSort] = useState("Trending");
@@ -87,7 +88,7 @@ function Campaigns() {
       .then((data) => setCampaigns((data.campaigns || []).map(mapApiCampaign)))
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [q, cat]);
+  }, [q, cat, donationVersion]);
 
   const list = useMemo(() => {
     let l = campaigns;
@@ -186,7 +187,7 @@ function Campaigns() {
                       View
                     </Link>
                     <button
-                      onClick={() => openDonate({ title: c.title, org: c.org, goal: c.goal, raised: c.raised })}
+                      onClick={() => openDonate({ id: c.id, title: c.title, org: c.org, goal: c.goal, raised: c.raised, walletAddress: c.walletAddress })}
                       className="flex-1 h-10 rounded-lg bg-gradient-brand text-primary-foreground text-sm font-medium inline-flex items-center justify-center gap-2 hover:shadow-glow transition"
                     >
                       <Heart className="w-4 h-4" /> Donate
