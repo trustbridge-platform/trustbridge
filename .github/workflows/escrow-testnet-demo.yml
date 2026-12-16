@@ -1,0 +1,43 @@
+name: Escrow testnet demo
+
+# Manual workflow: builds the escrow contract, deploys it to the Stellar test
+# network with throwaway keys, and plays the full donation story. The log and
+# the job summary contain the contract id and every transaction.
+on:
+  workflow_dispatch:
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: contracts/escrow
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts/escrow
+
+      - name: Install the Stellar CLI
+        run: cargo install --locked stellar-cli
+
+      - name: Run the contract tests
+        run: cargo test
+
+      - name: Build the contract
+        run: stellar contract build
+
+      - name: Play the demo on testnet
+        run: ./scripts/testnet-demo.sh 2>&1 | tee demo.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: escrow-demo-log
+          path: contracts/escrow/demo.log
