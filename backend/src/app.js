@@ -9,6 +9,7 @@ import campaignRoutes from "./routes/campaigns.js";
 import transactionRoutes from "./routes/transactions.js";
 import healthRoutes from "./routes/health.js";
 import configRoutes from "./routes/config.js";
+import escrowRoutes from "./routes/escrow.js";
 import authRoutes from "./routes/auth.js";
 import oauthRoutes from "./routes/oauth.js";
 import adminRoutes from "./routes/admin.js";
@@ -67,6 +68,7 @@ app.use(morgan(isProduction ? "combined" : "dev"));
 
 app.use("/api/health", healthRoutes);
 app.use("/api/config", configRoutes);
+app.use("/api/escrow", escrowRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/auth", oauthRoutes);
 app.use("/api/admin", adminRoutes);
