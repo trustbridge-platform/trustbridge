@@ -24,6 +24,14 @@ jobs:
         with:
           workspaces: contracts/escrow
 
+      # The Stellar CLI links against the system D-Bus library, which the
+      # GitHub runner image does not ship with.
+      - name: Install system libraries for the Stellar CLI
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev pkg-config
+
       - name: Install the Stellar CLI
         run: cargo install --locked stellar-cli
 
