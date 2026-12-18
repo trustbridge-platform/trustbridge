@@ -1,0 +1,58 @@
+name: Escrow deploy (testnet)
+
+# Manual workflow: builds the escrow contract and deploys it to the Stellar
+# test network with a throwaway account. It prints the contract id, which is
+# what the backend needs as ESCROW_CONTRACT_ID. No secrets are used.
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: contracts/escrow
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: contracts/escrow
+
+      - name: Install system libraries for the Stellar CLI
+        working-directory: .
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libdbus-1-dev libudev-dev pkg-config
+
+      - name: Install the Stellar CLI
+        run: cargo install --locked stellar-cli --version 30.1.0
+
+      - name: Build the contract
+        run: stellar contract build
+
+      - name: Deploy to testnet
+        run: |
+          stellar keys generate tb_deployer --network testnet --fund
+          TOKEN=$(stellar contract id asset --asset native --network testnet)
+          WASM=$(ls target/wasm32v1-none/release/*.wasm | head -n 1)
+          CONTRACT=$(stellar contract deploy \
+            --wasm "$WASM" \
+            --source-account tb_deployer \
+            --network testnet \
+            -- --token "$TOKEN")
+          echo "ESCROW_CONTRACT_ID=$CONTRACT" | tee deploy.log
+          echo "## Escrow contract" >> "$GITHUB_STEP_SUMMARY"
+          echo "Contract id: \`$CONTRACT\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Token (native XLM): \`$TOKEN\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: escrow-deploy-log
+          path: contracts/escrow/deploy.log
