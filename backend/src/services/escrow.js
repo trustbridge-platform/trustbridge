@@ -14,7 +14,7 @@ const DEFAULT_RPC = { testnet: "https://soroban-testnet.stellar.org" };
 const STROOPS_PER_XLM = 10_000_000n;
 const USER_CALLS = ["create_campaign", "donate", "refund"];
 // Account used only to simulate read-only calls (the SDK's own convention).
-const NULL_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+const NULL_ACCOUNT = StellarSdk.StrKey.encodeEd25519PublicKey(Buffer.alloc(32));
 
 function httpError(status, message) {
   return Object.assign(new Error(message), { status });
