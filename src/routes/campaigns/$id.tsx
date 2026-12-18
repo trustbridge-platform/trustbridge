@@ -7,6 +7,7 @@ import { Heart, MessageSquare, Send, Trash2, ArrowLeft } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { getCampaign, createComment as apiCreateComment, deleteComment as apiDeleteComment } from "@/services/api";
 import { ProgressRing } from "@/components/ui-bits";
+import EscrowPanel from "@/components/EscrowPanel";
 
 export const Route = createFileRoute("/campaigns/$id")({
   head: () => ({ meta: [{ title: "Campaign — TrustBridge" }] }),
@@ -162,6 +163,7 @@ function CampaignDetail() {
           </div>
 
           <div className="space-y-6">
+            <EscrowPanel campaignId={String(campaign.id)} />
             <div className="glass rounded-2xl p-6">
               <h3 className="font-display font-semibold mb-3">Campaign Details</h3>
               <div className="space-y-2 text-sm">

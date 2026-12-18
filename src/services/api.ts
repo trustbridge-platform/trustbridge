@@ -153,3 +153,11 @@ export async function exportTransactionsCsv(params?: { type?: string; q?: string
   }
   return res.text();
 }
+
+// On-chain escrow (read-only)
+export function getEscrowConfig() {
+  return request("/escrow/config");
+}
+export function getEscrowCampaign(id: string) {
+  return request(`/escrow/campaigns/${id}`);
+}
