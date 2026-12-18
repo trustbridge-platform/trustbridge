@@ -30,10 +30,10 @@ jobs:
         working-directory: .
         run: |
           sudo apt-get update
-          sudo apt-get install -y libdbus-1-dev pkg-config
+          sudo apt-get install -y libdbus-1-dev libudev-dev pkg-config
 
       - name: Install the Stellar CLI
-        run: cargo install --locked stellar-cli
+        run: cargo install --locked stellar-cli --version 30.1.0
 
       - name: Run the contract tests
         run: cargo test
