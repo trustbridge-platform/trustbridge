@@ -163,7 +163,7 @@ function CampaignDetail() {
           </div>
 
           <div className="space-y-6">
-            <EscrowPanel campaignId={String(campaign.id)} />
+            <EscrowPanel campaignId={String(campaign.id)} isCreator={!!isCreator} />
             <div className="glass rounded-2xl p-6">
               <h3 className="font-display font-semibold mb-3">Campaign Details</h3>
               <div className="space-y-2 text-sm">

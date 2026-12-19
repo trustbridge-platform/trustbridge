@@ -1,6 +1,9 @@
-import { useEffect, useState } from "react";
-import { ShieldCheck, CheckCircle2, Circle } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { ShieldCheck, CheckCircle2, Circle, Loader2 } from "lucide-react";
 import * as api from "@/services/api";
+import { useApp } from "@/components/AppContext";
+import { getNetworkConfig } from "@/lib/stellarNetwork";
+import { canSignWith, signWithWallet } from "@/lib/walletSigner";
 
 const STROOPS = 10_000_000;
 
@@ -14,36 +17,67 @@ function when(seconds: unknown): string {
   return n ? new Date(n * 1000).toLocaleString() : "-";
 }
 
-export default function EscrowPanel({ campaignId }: { campaignId: string }) {
+export default function EscrowPanel({ campaignId, isCreator = false }: { campaignId: string; isCreator?: boolean }) {
+  const { wallet, openWalletModal } = useApp();
   const [state, setState] = useState<"loading" | "none" | "error" | "ready">("loading");
   const [data, setData] = useState<any>(null);
   const [contractId, setContractId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [createdHash, setCreatedHash] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setState("loading");
+    api.getEscrowConfig().then((c) => setContractId(c?.contractId ?? null)).catch(() => {});
+    try {
+      const res = await api.getEscrowCampaign(campaignId);
+      setData(res?.campaign ?? res);
+      setState("ready");
+    } catch (e) {
+      const text = e instanceof Error ? e.message : "";
+      if (text.includes("does not exist on-chain")) setState("none");
+      else {
+        setMessage(text || "Could not read the on-chain state.");
+        setState("error");
+      }
+    }
+  }, [campaignId]);
 
   useEffect(() => {
-    let cancelled = false;
-    setState("loading");
-    api.getEscrowConfig().then((c) => !cancelled && setContractId(c?.contractId ?? null)).catch(() => {});
-    api
-      .getEscrowCampaign(campaignId)
-      .then((res) => {
-        if (cancelled) return;
-        setData(res?.campaign ?? res);
-        setState("ready");
-      })
-      .catch((e) => {
-        if (cancelled) return;
-        const text = e instanceof Error ? e.message : "";
-        if (text.includes("does not exist on-chain")) setState("none");
-        else {
-          setMessage(text || "Could not read the on-chain state.");
-          setState("error");
-        }
+    void load();
+  }, [load]);
+
+  const createOnChain = async () => {
+    if (creating) return;
+    setCreateError(null);
+    if (!wallet.connected || !wallet.address) {
+      openWalletModal();
+      return;
+    }
+    if (!canSignWith(wallet.provider)) {
+      setCreateError("Signing is supported with Freighter and Lobstr. Reconnect using one of them.");
+      return;
+    }
+    setCreating(true);
+    try {
+      // The API only accepts transactions from the wallet saved on the profile.
+      await api.updateProfile({ walletAddress: wallet.address });
+      const config = await getNetworkConfig();
+      const { xdr } = await api.escrowPrepareCreate(campaignId, { milestones: [5000, 5000], reviewDays: 1 });
+      const signed = await signWithWallet(wallet.provider, xdr, {
+        address: wallet.address,
+        networkPassphrase: config.networkPassphrase,
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [campaignId]);
+      const result = await api.escrowSubmit(campaignId, signed);
+      setCreatedHash(result?.hash ?? null);
+      await load();
+    } catch (e) {
+      setCreateError(e instanceof Error ? e.message : "Could not open the campaign on-chain.");
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const milestones: number[] = Array.isArray(data?.milestones) ? data.milestones : [];
   const approved: boolean[] = Array.isArray(data?.approved) ? data.approved : [];
@@ -57,9 +91,22 @@ export default function EscrowPanel({ campaignId }: { campaignId: string }) {
 
       {state === "loading" && <p className="text-sm text-muted-foreground">Reading the contract...</p>}
       {state === "none" && (
-        <p className="text-sm text-muted-foreground">
-          Not on-chain yet. Donations to this campaign are not held in the escrow contract.
-        </p>
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            Not on-chain yet. Donations to this campaign are not held in the escrow contract.
+          </p>
+          {isCreator && (
+            <button
+              onClick={createOnChain}
+              disabled={creating}
+              className="h-10 px-4 rounded-lg bg-gradient-brand text-primary-foreground text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50"
+            >
+              {creating && <Loader2 className="w-4 h-4 animate-spin" />}
+              {wallet.connected ? "Create on-chain (50% / 50%)" : "Connect wallet to create on-chain"}
+            </button>
+          )}
+          {createError && <p role="alert" className="text-xs text-rose-300">{createError}</p>}
+        </div>
       )}
       {state === "error" && <p className="text-sm text-rose-300">{message}</p>}
 
@@ -100,6 +147,7 @@ export default function EscrowPanel({ campaignId }: { campaignId: string }) {
               </div>
             ))}
           </div>
+          {createdHash && <p className="text-[11px] text-muted-foreground break-all">Created in transaction {createdHash}</p>}
         </div>
       )}
 

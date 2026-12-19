@@ -161,3 +161,10 @@ export function getEscrowConfig() {
 export function getEscrowCampaign(id: string) {
   return request(`/escrow/campaigns/${id}`);
 }
+
+export function escrowPrepareCreate(id: string, data: { milestones: number[]; reviewDays?: number }) {
+  return request(`/escrow/campaigns/${id}/prepare-create`, { method: "POST", body: JSON.stringify(data) });
+}
+export function escrowSubmit(id: string, xdr: string) {
+  return request(`/escrow/campaigns/${id}/submit`, { method: "POST", body: JSON.stringify({ xdr }) });
+}
